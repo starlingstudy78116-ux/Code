@@ -1,0 +1,35 @@
+<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Starling Study editor</title>
+<style>body{font:16px system-ui;max-width:640px;margin:auto;padding:16px;background:#F5F9FF;color:#0B2A5B}button,input{font:inherit;margin:6px 0;max-width:100%}
+button{background:#1F6FEB;color:#fff;border:0;border-radius:8px;padding:10px 14px}textarea{width:100%;height:160px}video{width:100%}</style>
+<h1>Starling Study editor</h1>
+<p>1. Voiceover (MP3, WAV or M4A)<br><input type="file" accept=".mp3,.wav,.m4a" onchange="up(this,'voiceover')"></p>
+<p>2. Script (.txt)<br><input type="file" accept=".txt" onchange="up(this,'script')"></p>
+<p>Music, optional<br><input type="file" accept=".mp3,.wav" onchange="up(this,'music')"></p>
+<p>Voiceover language<br><select id="lang"><option value="auto">Auto detect</option><option value="hi">Hindi / Hinglish</option><option value="en">English</option></select></p>
+<button onclick="go('analyze')">3. Analyse audio</button> <button onclick="go('plan')">4. Generate scene plan</button>
+<p id="status"></p><div id="report"></div><h2>5. Preview scenes</h2><div id="scenes"></div>
+<button onclick="go('preview')">Preview whole video</button> <button onclick="go('final')">6. Render final video</button><div id="video"></div>
+<script>
+const $=(id)=>document.getElementById(id);
+const el=(tag,props,parent)=>{const e=Object.assign(document.createElement(tag),props);parent.append(e);return e};
+async function post(u,body){const j=await(await fetch(u,{method:'POST',body})).json();if(j.error){$('status').textContent=j.error;throw j.error}return j}
+async function up(input,kind,scene=0){const f=input.files[0];if(!f)return;$('status').textContent='Uploading…';
+await post(`/upload?kind=${kind}&scene=${scene}&ext=${f.name.split('.').pop()}`,f);$('status').textContent=`Uploaded ${f.name}`;load()}
+async function go(step,i=0){await post(`/run?step=${step}&i=${i}&lang=${$('lang').value}`);poll(step,i)}
+async function poll(step,i){const {job}=await(await fetch('/state')).json();
+$('status').textContent=job.state==='running'?`Working: ${step}…`:job.error||'Done';
+if(job.state==='running')return setTimeout(()=>poll(step,i),3000);
+if(job.state==='done'){const name={scene:`scene-${i}`,preview:'preview',final:'final'}[step];
+if(name){$('video').replaceChildren();el('video',{controls:true,src:`/out/${name}.mp4?${Date.now()}`},$('video'));
+el('a',{href:`/out/${name}.mp4`,download:`${name}.mp4`,textContent:'Download MP4'},$('video'));$('video').scrollIntoView()}else load()}}
+async function load(){const s=await(await fetch('/state')).json();$('report').replaceChildren();$('scenes').replaceChildren();
+const al=s.alignment;if(al){el('p',{textContent:`Script match: ${al.match}% (language: ${al.language})`+(al.match<60?' — LOW. Check the transcript below, pick the right language and analyse again.':'')},$('report'));
+for(const x of al.sentences)if(x.start===null)el('p',{textContent:`Not found in audio: ${x.text}`},$('report'));
+const d=el('details',{},$('report'));el('summary',{textContent:'What the computer heard'},d);el('p',{textContent:al.transcript},d)}
+s.plan?.scenes.forEach((p,i)=>{const d=el('details',{},$('scenes'));el('summary',{textContent:`${i+1}. ${p.title} (${p.type})`},d);
+el('p',{textContent:p.description??''},d);const t=el('textarea',{value:JSON.stringify(p,null,1)},d);
+el('button',{textContent:'Save changes',onclick:async()=>{await post(`/scene?i=${i}`,t.value);load()}},d);
+el('button',{textContent:'Preview scene',onclick:()=>go('scene',i)},d);el('p',{textContent:'Replace picture'},d);
+el('input',{type:'file',accept:'image/*',onchange:(e)=>up(e.target,'image',i)},d)})}
+load();
+</script>

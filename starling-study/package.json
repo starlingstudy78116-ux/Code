@@ -1,0 +1,11 @@
+{
+  "name": "starling-study",
+  "private": true,
+  "type": "module",
+  "scripts": {"start": "node server.mjs", "studio": "remotion studio src/index.ts --props=build/timeline.json", "test": "node --test test/*.test.mjs", "typecheck": "tsc"},
+  "dependencies": {
+    "@remotion/cli": "4.0.487", "@remotion/google-fonts": "4.0.487", "remotion": "4.0.487",
+    "react": "19.2.3", "react-dom": "19.2.3", "d3-geo": "3.1.1", "topojson-client": "3.1.0", "world-atlas": "2.0.2"
+  },
+  "devDependencies": {"typescript": "5.9.3", "@types/react": "19.2.7", "@types/d3-geo": "3.1.0", "@types/topojson-client": "3.1.5"}
+}
